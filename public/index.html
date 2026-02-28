@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文件传输助手</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%2316161a'/><text x='50' y='68' font-size='50' text-anchor='middle' fill='%23d4a853' font-family='system-ui'>⬡</text></svg>">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>文件传输助手</h1>
+      <div class="user-info">
+        <input type="text" id="nickname" placeholder="输入你的昵称" maxlength="20">
+        <span class="user-id" id="userId"></span>
+      </div>
+    </header>
+
+    <main>
+      <div class="actions">
+        <button class="btn btn-primary" id="createSessionBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          创建会话
+        </button>
+        <button class="btn btn-secondary" id="joinSessionBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+            <polyline points="10 17 15 12 10 7"/>
+            <line x1="15" y1="12" x2="3" y2="12"/>
+          </svg>
+          加入会话
+        </button>
+      </div>
+
+      <div class="sessions-list" id="sessionsList">
+        <div class="loading">加载中...</div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 创建会话弹窗 -->
+  <div class="modal" id="createModal">
+    <div class="modal-content">
+      <h2>创建新会话</h2>
+      <form id="createSessionForm">
+        <div class="form-group">
+          <label>会话名称</label>
+          <input type="text" name="name" required placeholder="例如：项目文件共享" maxlength="50">
+        </div>
+        <div class="form-group">
+          <label>文件有效期</label>
+          <select name="file_expire_hours">
+            <option value="24">1 天</option>
+            <option value="72" selected>3 天</option>
+            <option value="168">7 天</option>
+            <option value="720">30 天</option>
+            <option value="0">永久</option>
+            <option value="custom">自定义...</option>
+          </select>
+        </div>
+        <div class="form-group custom-expire" style="display: none;">
+          <label>自定义天数</label>
+          <input type="number" name="custom_days" min="1" max="365" placeholder="天数">
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="cancelCreateBtn">取消</button>
+          <button type="submit" class="btn btn-primary">创建</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 加入会话弹窗 -->
+  <div class="modal" id="joinModal">
+    <div class="modal-content">
+      <h2>加入会话</h2>
+      <form id="joinSessionForm">
+        <div class="form-group">
+          <label>会话ID</label>
+          <input type="text" name="session_id" required placeholder="输入会话ID">
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="cancelJoinBtn">取消</button>
+          <button type="submit" class="btn btn-primary">加入</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
