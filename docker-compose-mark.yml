@@ -1,6 +1,6 @@
 services:
   frontend:
-    image: 10.10.10.10:3000/markyangkp/sync_web-frontend:latest
+    image: 10.10.10.10:3000/markyangkp/sync-web-frontend:latest
     ports:
       - "5678:80"
     restart: unless-stopped
@@ -8,7 +8,7 @@ services:
       - backend
 
   backend:
-    image: 10.10.10.10:3000/markyangkp/sync_web-backend:latest
+    image: 10.10.10.10:3000/markyangkp/sync-web-backend:latest
     ports:
       - "5679:3000"
     volumes:
