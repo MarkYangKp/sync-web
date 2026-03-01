@@ -9,11 +9,6 @@ jobs:
   build-and-push:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: gitea/actions/checkout@v1
-        with:
-          fetch-depth: 0
-
       - name: Set up Docker registry mirror
         run: |
           mkdir -p /etc/docker
@@ -33,22 +28,16 @@ jobs:
             ]
           }
           EOF
-          systemctl daemon-reload || true
-          systemctl restart docker || true
+          systemctl daemon-reload || service docker restart || true
           sleep 3
-          docker info
-
-      - name: Set up Docker Buildx
-        run: |
-          docker buildx create --name mybuilder --driver docker-container || true
-          docker buildx use mybuilder
-          docker buildx inspect --bootstrap
 
       - name: Login to Registry
         run: docker login 10.10.10.10:3000 -u ${{ secrets.REGISTRY_USER }} -p ${{ secrets.REGISTRY_PASSWORD }}
 
       - name: Build and Push Backend
         run: |
+          docker buildx create --name mybuilder --driver docker-container 2>/dev/null || docker buildx use mybuilder
+          docker buildx use mybuilder
           docker buildx build \
             --platform linux/amd64,linux/arm64 \
             --tag 10.10.10.10:3000/${{ secrets.IMAGE_NAME }}-backend:latest \
@@ -71,9 +60,6 @@ jobs:
     runs-on: ubuntu-latest
     needs: build-and-push
     steps:
-      - name: Checkout code
-        uses: gitea/actions/checkout@v1
-
       - name: Install SSH and deploy
         run: |
           apt-get update && apt-get install -y openssh-client
@@ -84,11 +70,49 @@ jobs:
 
           ssh -o StrictHostKeyChecking=no -p ${{ secrets.DEPLOY_PORT }} ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} '
             DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}"
-            REGISTRY="${{ secrets.REGISTRY }}"
+            REGISTRY="10.10.10.10:3000"
             IMAGE_NAME="${{ secrets.IMAGE_NAME }}"
 
             mkdir -p "$DEPLOY_PATH"
             cd "$DEPLOY_PATH"
+
+            # 创建 docker-compose.yml
+            cat > docker-compose.yml << '"'"'EOFC'"'"'
+services:
+  frontend:
+    image: REGISTRY/IMAGE_NAME-fronten:latest
+    ports:
+      - "5678:80"
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  backend:
+    image: REGISTRY/IMAGE_NAME-backend:latest
+    ports:
+      - "5679:3000"
+    volumes:
+      - uploads:/app/uploads
+      - data:/app/data
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  uploads:
+  data:
+EOFC
+
+            # 替换变量
+            sed -i "s|REGISTRY|$REGISTRY|g" docker-compose.yml
+            sed -i "s|IMAGE_NAME|$IMAGE_NAME|g" docker-compose.yml
 
             echo "Pulling latest images..."
             docker login $REGISTRY -u ${{ secrets.REGISTRY_USER }} -p ${{ secrets.REGISTRY_PASSWORD }}
