@@ -31,6 +31,8 @@ const showImagePreview = ref(false)
 const previewImageUrl = ref('')
 const previewFileName = ref('')
 const previewFileId = ref(0)
+const messageListRef = ref<InstanceType<typeof MessageList> | null>(null)
+const showScrollBottomBtn = ref(false)
 
 const userUuid = computed(() => getUuid())
 const isSessionOwner = computed(() => isOwner(userUuid.value))
@@ -57,7 +59,6 @@ async function loadMessages() {
       ...msg,
       isMine: msg.user_uuid === currentUserUuid
     }))
-    scrollToBottom()
   }
 }
 
@@ -102,7 +103,6 @@ function setupWebSocket() {
       created_at: msg.created_at,
       isMine: msg.user_uuid === userUuid.value
     })
-    nextTick(() => scrollToBottom())
   })
 
   // 成员加入
@@ -135,12 +135,12 @@ function setupWebSocket() {
 
 // 滚动到底部
 function scrollToBottom() {
-  nextTick(() => {
-    const container = document.querySelector('.messages')
-    if (container) {
-      container.scrollTop = container.scrollHeight
-    }
-  })
+  messageListRef.value?.scrollToBottom(true)
+}
+
+// 处理滚动位置变化
+function handleScrollChange(isAtBottom: boolean) {
+  showScrollBottomBtn.value = !isAtBottom
 }
 
 // 发送消息
@@ -261,7 +261,26 @@ onUnmounted(() => {
       <!-- 聊天区域 -->
       <div class="chat-area">
         <!-- 消息列表 -->
-        <MessageList :messages="messages" @preview="handleImagePreview" />
+        <MessageList
+          ref="messageListRef"
+          :messages="messages"
+          @preview="handleImagePreview"
+          @scroll-change="handleScrollChange"
+        />
+
+        <!-- 滚动到底部按钮 -->
+        <Transition name="fade">
+          <button
+            v-if="showScrollBottomBtn"
+            class="scroll-bottom-btn"
+            @click="scrollToBottom"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+            最新消息
+          </button>
+        </Transition>
 
         <!-- 文件上传 -->
         <FileUpload @upload="handleFileUpload" />

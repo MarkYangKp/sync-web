@@ -121,7 +121,7 @@ function setupWebSocket(server) {
                 original_name: file.original_name,
                 size: file.size,
                 mime_type: file.mime_type,
-                stored_name: file.stored_name
+                filename: file.filename
               };
             }
           }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch, nextTick, onMounted } from 'vue'
 import { formatTime, getInitial, isImage } from '@/utils/helpers'
 import { downloadFile, previewImage } from '@/utils/api'
 import type { Message, FileInfo } from '@/types'
@@ -9,7 +10,52 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   preview: [file: FileInfo]
+  scrollChange: [isAtBottom: boolean]
 }>()
+
+const messagesContainer = ref<HTMLElement | null>(null)
+const isAtBottom = ref(true)
+
+// 滚动到底部
+const scrollToBottom = (smooth = false) => {
+  if (messagesContainer.value) {
+    messagesContainer.value.scrollTo({
+      top: messagesContainer.value.scrollHeight,
+      behavior: smooth ? 'smooth' : 'auto'
+    })
+  }
+}
+
+// 监听滚动事件
+const handleScroll = () => {
+  if (!messagesContainer.value) return
+  const { scrollTop, scrollHeight, clientHeight } = messagesContainer.value
+  // 允许少许误差（50px内）
+  isAtBottom.value = scrollHeight - scrollTop - clientHeight < 50
+  emit('scrollChange', isAtBottom.value)
+}
+
+// 监听消息变化，自动滚动到底部
+watch(
+  () => props.messages.length,
+  async () => {
+    if (isAtBottom.value) {
+      await nextTick()
+      scrollToBottom(true)
+    }
+  }
+)
+
+// 暴露方法给父组件
+defineExpose({
+  scrollToBottom,
+  isAtBottom
+})
+
+onMounted(() => {
+  // 初始滚动到底部
+  nextTick(() => scrollToBottom())
+})
 
 function handleFileClick(file: FileInfo) {
   if (isImage(file.mime_type)) {
@@ -25,7 +71,11 @@ function isMyMessage(msg: Message): boolean {
 </script>
 
 <template>
-  <div class="messages">
+  <div
+    ref="messagesContainer"
+    class="messages"
+    @scroll="handleScroll"
+  >
     <div
       v-for="msg in messages"
       :key="msg.id"

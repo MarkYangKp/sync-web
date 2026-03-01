@@ -3,3 +3,17 @@ uploads
 data
 *.log
 *.db
+.DS_Store
+.env
+.idea
+.vscode
+dist
+build
+coverage
+*.zip
+*.tar.gz
+*.bak
+*.tmp
+*.swp
+*.swo
+*.swn

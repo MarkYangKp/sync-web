@@ -18,14 +18,15 @@ const storage = multer.diskStorage({
     cb(null, uploadDir);
   },
   filename: (req, file, cb) => {
-    const uniqueName = uuidv4() + path.extname(file.originalname);
+    const originalname = Buffer.from(file.originalname, 'latin1').toString('utf8');
+    const uniqueName = uuidv4() + path.extname(originalname);
     cb(null, uniqueName);
   }
 });
 
 const upload = multer({
   storage,
-  limits: { fileSize: 100 * 1024 * 1024 } // 100MB 限制
+  limits: { fileSize: 100 * 1024 * 1024 }
 });
 
 // ========== 非参数路由（必须放在参数路由前面） ==========
@@ -79,8 +80,10 @@ router.get('/files/:fileId', (req, res) => {
       return res.status(404).json({ error: '文件已被删除' });
     }
 
-    // 设置响应头
-    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(file.original_name)}"`);
+    // 设置响应头 - 使用 RFC 5987 规范处理中文文件名
+    const encodedFilename = encodeURIComponent(file.original_name);
+    const asciiFilename = file.original_name.replace(/[\x00-\x1F\x7F]/g, '').replace(/["\\]/g, '_');
+    res.setHeader('Content-Disposition', `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`);
     res.setHeader('Content-Type', file.mime_type || 'application/octet-stream');
 
     // 流式传输文件
@@ -408,6 +411,9 @@ router.post('/:id/files', upload.single('file'), (req, res) => {
     if (!req.file) {
       return res.status(400).json({ error: '没有上传文件' });
     }
+
+    // 修复中文文件名乱码
+    req.file.originalname = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
 
     const session = prepare('SELECT file_expire_hours FROM sessions WHERE id = ?').get(sessionId);
     if (!session) {

@@ -50,17 +50,29 @@ export function getRemainingTime(expiresAt: string | null | undefined): string {
   return `${months}个月${remainingDays > 0 ? remainingDays + '天' : ''}`
 }
 
-// 格式化时间（相对时间）
+// 格式化时间（相对时间）- 使用北京时间
 export function formatTime(dateStr: string): string {
+  // 将 UTC 时间转换为北京时间 (UTC+8)
   const date = new Date(dateStr)
+  const beijingOffset = 8 * 60 * 60 * 1000 // UTC+8
+  const utcTime = date.getTime()
+  const beijingTime = new Date(utcTime + beijingOffset)
+
   const now = new Date()
-  const diff = now.getTime() - date.getTime()
+  const nowBeijing = new Date(now.getTime() + beijingOffset)
+  const diff = nowBeijing.getTime() - beijingTime.getTime()
 
   if (diff < 60000) return '刚刚'
   if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`
   if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`
 
-  return date.toLocaleDateString('zh-CN')
+  // 超过24小时显示具体日期时间
+  return beijingTime.toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
 }
 
 // 获取名字首字母
