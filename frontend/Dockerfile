@@ -1,6 +1,9 @@
 # 构建阶段
 FROM node:22-alpine AS builder
 
+# 替换 Alpine 源为国内镜像
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.ustc.edu.cn/g' /etc/apk/repositories
+
 WORKDIR /app
 
 RUN npm install -g npm
@@ -15,7 +18,7 @@ COPY . .
 RUN npm run build
 
 # 生产阶段 - 使用 nginx
-FROM nginx:latest
+FROM nginx:alpine
 
 # 复制构建产物
 COPY --from=builder /app/dist /usr/share/nginx/html
