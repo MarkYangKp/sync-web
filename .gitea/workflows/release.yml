@@ -16,19 +16,27 @@ jobs:
 
       - name: Set up Docker registry mirror
         run: |
-          # 配置 Docker 镜像代理
           mkdir -p /etc/docker
           cat > /etc/docker/daemon.json << 'EOF'
           {
             "registry-mirrors": [
-              "https://docker.mirrors.ustc.edu.cn",
-              "https://hub-mirror.c.163.com",
-              "https://mirror.baidubce.com"
+              "https://docker.1ms.run",
+              "https://docker.xuanyuan.me",
+              "https://hub.docker.hk.sqyyl.cn",
+              "https://docker.rainbond.cc",
+              "https://mirror.iscas.ac.cn",
+              "https://docker.mirrors.sjtug.sjtu.edu.cn",
+              "https://docker.m.daocloud.io"
+            ],
+            "insecure-registries": [
+              "10.10.10.10:3000"
             ]
           }
           EOF
           systemctl daemon-reload || true
           systemctl restart docker || true
+          sleep 3
+          docker info
 
       - name: Set up Docker Buildx
         run: |
@@ -37,14 +45,14 @@ jobs:
           docker buildx inspect --bootstrap
 
       - name: Login to Registry
-        run: docker login ${{ secrets.REGISTRY }} -u ${{ secrets.REGISTRY_USER }} -p ${{ secrets.REGISTRY_PASSWORD }}
+        run: docker login 10.10.10.10:3000 -u ${{ secrets.REGISTRY_USER }} -p ${{ secrets.REGISTRY_PASSWORD }}
 
       - name: Build and Push Backend
         run: |
           docker buildx build \
             --platform linux/amd64,linux/arm64 \
-            --tag ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-backend:latest \
-            --tag ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-backend:${{ github.sha }} \
+            --tag 10.10.10.10:3000/${{ secrets.IMAGE_NAME }}-backend:latest \
+            --tag 10.10.10.10:3000/${{ secrets.IMAGE_NAME }}-backend:${{ github.sha }} \
             --file ./backend/Dockerfile \
             --push \
             ./backend
@@ -53,8 +61,8 @@ jobs:
         run: |
           docker buildx build \
             --platform linux/amd64,linux/arm64 \
-            --tag ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-frontend:latest \
-            --tag ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-frontend:${{ github.sha }} \
+            --tag 10.10.10.10:3000/${{ secrets.IMAGE_NAME }}-frontend:latest \
+            --tag 10.10.10.10:3000/${{ secrets.IMAGE_NAME }}-frontend:${{ github.sha }} \
             --file ./frontend/Dockerfile \
             --push \
             ./frontend
