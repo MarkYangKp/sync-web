@@ -9,58 +9,48 @@ jobs:
   build-and-push:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        run: |
+          docker buildx create --name mybuilder --driver docker-container || true
+          docker buildx use mybuilder
+          docker buildx inspect --bootstrap
 
       - name: Login to Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ secrets.REGISTRY }}
-          username: ${{ secrets.REGISTRY_USER }}
-          password: ${{ secrets.REGISTRY_PASSWORD }}
+        run: docker login ${{ secrets.REGISTRY }} -u ${{ secrets.REGISTRY_USER }} -p ${{ secrets.REGISTRY_PASSWORD }}
 
       - name: Build and Push Backend
-        uses: docker/build-push-action@v6
-        with:
-          context: ./backend
-          file: ./backend/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-backend:latest
-            ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-backend:${{ github.sha }}
+        run: |
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --tag ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-backend:latest \
+            --tag ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-backend:${{ github.sha }} \
+            --file ./backend/Dockerfile \
+            --push \
+            ./backend
 
       - name: Build and Push Frontend
-        uses: docker/build-push-action@v6
-        with:
-          context: ./frontend
-          file: ./frontend/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-frontend:latest
-            ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-frontend:${{ github.sha }}
+        run: |
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --tag ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-frontend:latest \
+            --tag ${{ secrets.REGISTRY }}/${{ secrets.IMAGE_NAME }}-frontend:${{ github.sha }} \
+            --file ./frontend/Dockerfile \
+            --push \
+            ./frontend
 
   deploy:
     runs-on: ubuntu-latest
     needs: build-and-push
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Install SSH and deploy
+        run: |
+          apt-get update && apt-get install -y openssh-client
 
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          port: ${{ secrets.DEPLOY_PORT }}
-          script: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+          ssh -o StrictHostKeyChecking=no -p ${{ secrets.DEPLOY_PORT }} ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} '
             DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}"
             REGISTRY="${{ secrets.REGISTRY }}"
             IMAGE_NAME="${{ secrets.IMAGE_NAME }}"
@@ -68,13 +58,9 @@ jobs:
             mkdir -p "$DEPLOY_PATH"
             cd "$DEPLOY_PATH"
 
-            # 使用 envsubst 替换模板变量
-            export REGISTRY IMAGE_NAME
-            envsubst < ${{ github.workspace }}/deploy/docker-compose.yml.tpl > docker-compose.yml
-
             echo "Pulling latest images..."
             docker login $REGISTRY -u ${{ secrets.REGISTRY_USER }} -p ${{ secrets.REGISTRY_PASSWORD }}
-            docker compose pull
+            docker compose pull || true
 
             echo "Stopping existing containers..."
             docker compose down || true
@@ -83,3 +69,4 @@ jobs:
             docker compose up -d
 
             echo "Deployment completed!"
+          '
